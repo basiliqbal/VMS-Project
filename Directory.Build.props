@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath Condition="'$(OS)' == 'Windows_NT'">$(USERPROFILE)\AppData\Local\Temp\CloudWms\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath Condition="'$(OS)' == 'Windows_NT'">$(USERPROFILE)\AppData\Local\Temp\CloudWms\bin\$(MSBuildProjectName)\</BaseOutputPath>
+  </PropertyGroup>
+</Project>

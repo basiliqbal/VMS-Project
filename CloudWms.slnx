@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/CloudWms.Api/CloudWms.Api.csproj" />
+    <Project Path="backend/CloudWms.Application/CloudWms.Application.csproj" />
+    <Project Path="backend/CloudWms.Domain/CloudWms.Domain.csproj" />
+    <Project Path="backend/CloudWms.Infrastructure/CloudWms.Infrastructure.csproj" />
+  </Folder>
+</Solution>

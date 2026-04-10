@@ -1,0 +1,4 @@
+frontend/node_modules/
+backend/**/obj/
+backend/**/bin/
+.vs/
