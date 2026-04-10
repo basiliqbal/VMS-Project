@@ -5,4 +5,7 @@ frontend/vite.config.js
 frontend/vite.config.d.ts
 backend/**/obj/
 backend/**/bin/
+backend/CloudWms.Api/*.db
+backend/CloudWms.Api/*.db-shm
+backend/CloudWms.Api/*.db-wal
 .vs/
