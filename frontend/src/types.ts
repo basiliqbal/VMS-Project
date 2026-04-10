@@ -38,3 +38,13 @@ export interface PickSuggestion {
   lines: PickSuggestionLine[];
   blockingReason: string | null;
 }
+
+export interface AuditEntry {
+  id: string;
+  occurredAt: string;
+  userId: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  details: string;
+}

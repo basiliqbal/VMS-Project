@@ -1,5 +1,7 @@
 using CloudWms.Application.Contracts;
 using CloudWms.Application.Services;
+using CloudWms.Infrastructure;
+using CloudWms.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,9 +13,15 @@ builder.Services.AddCors(options =>
             .AllowAnyMethod()
             .AllowAnyOrigin());
 });
-builder.Services.AddSingleton<IWarehouseService, InMemoryWarehouseService>();
+builder.Services.AddCloudWmsPersistence(builder.Configuration);
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<CloudWmsDbContext>();
+    await DatabaseInitializer.InitializeAsync(dbContext);
+}
 
 app.UseCors();
 

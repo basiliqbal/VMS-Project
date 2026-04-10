@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CloudWms.Application\CloudWms.Application.csproj" />
     <ProjectReference Include="..\CloudWms.Domain\CloudWms.Domain.csproj" />
+    <ProjectReference Include="..\CloudWms.Infrastructure\CloudWms.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

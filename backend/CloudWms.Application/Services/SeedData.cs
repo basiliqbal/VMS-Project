@@ -3,7 +3,7 @@ using CloudWms.Domain.Enums;
 
 namespace CloudWms.Application.Services;
 
-internal static class SeedData
+public static class SeedData
 {
     public static List<Sku> CreateSkus() =>
     [

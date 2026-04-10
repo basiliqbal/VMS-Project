@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { useScanQueue } from "./hooks/useScanQueue";
-import type { DashboardSummary, InventoryLot, PickSuggestion } from "./types";
+import type { AuditEntry, DashboardSummary, InventoryLot, PickSuggestion } from "./types";
 
 const fallbackDashboard: DashboardSummary = {
   activeLots: 0,
@@ -16,9 +16,14 @@ const fallbackDashboard: DashboardSummary = {
 export default function App() {
   const [dashboard, setDashboard] = useState<DashboardSummary>(fallbackDashboard);
   const [inventory, setInventory] = useState<InventoryLot[]>([]);
+  const [auditTrail, setAuditTrail] = useState<AuditEntry[]>([]);
   const [pickSuggestion, setPickSuggestion] = useState<PickSuggestion | null>(null);
   const [skuCode, setSkuCode] = useState("SKU-1001");
   const [quantity, setQuantity] = useState(12);
+  const [receiveSku, setReceiveSku] = useState("SKU-2002");
+  const [receiveBin, setReceiveBin] = useState("DAL-RCV-01");
+  const [receiveQty, setReceiveQty] = useState(24);
+  const [quarantineLpn, setQuarantineLpn] = useState("LPN-300001");
   const [scanValue, setScanValue] = useState("");
   const [feedback, setFeedback] = useState<string>("Ready for scan");
   const [loading, setLoading] = useState(true);
@@ -26,23 +31,7 @@ export default function App() {
   const { queue, enqueue, clear } = useScanQueue();
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const [dashboardResponse, inventoryResponse] = await Promise.all([
-          api.getDashboard(),
-          api.getInventory()
-        ]);
-
-        setDashboard(dashboardResponse);
-        setInventory(inventoryResponse);
-      } catch (error) {
-        setFeedback(error instanceof Error ? error.message : "Unable to load API");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void load();
+    void refreshData();
   }, []);
 
   useEffect(() => {
@@ -79,22 +68,96 @@ export default function App() {
     playFeedbackTone(true);
   };
 
+  const handleReceiveSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    try {
+      await api.receiveInventory({
+        userId: "receiver-01",
+        skuCode: receiveSku,
+        targetBinCode: receiveBin,
+        quantity: receiveQty,
+        batchId: null,
+        arrivalDate: null,
+        isBlindReceipt: true
+      });
+      setFeedback(`Receipt posted for ${receiveSku}`);
+      playFeedbackTone(true);
+      await refreshData();
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Unable to receive inventory");
+      playFeedbackTone(false);
+    }
+  };
+
+  const handleQuarantineSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    try {
+      await api.markInventoryStatus({
+        userId: "qa-user",
+        licensePlateNumber: quarantineLpn,
+        status: "Quarantined"
+      });
+      setFeedback(`Moved ${quarantineLpn} to quarantine`);
+      playFeedbackTone(true);
+      await refreshData();
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Unable to update inventory status");
+      playFeedbackTone(false);
+    }
+  };
+
+  async function refreshData() {
+    try {
+      const [dashboardResponse, inventoryResponse, auditResponse] = await Promise.all([
+        api.getDashboard(),
+        api.getInventory(),
+        api.getAuditTrail()
+      ]);
+
+      setDashboard(dashboardResponse);
+      setInventory(inventoryResponse);
+      setAuditTrail(auditResponse);
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Unable to load API");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <main className="app-shell">
-      <section className="hero-card">
-        <div>
-          <p className="eyebrow">Cloud WMS Starter</p>
-          <h1>Mobile-first warehouse control with FIFO enforcement.</h1>
-          <p className="hero-copy">
-            This starter covers the first operational slice from your FRD: inventory visibility,
-            receiving, damage segregation, and oldest-stock-first picking.
-          </p>
+      <section className="hero-frame">
+        <div className="hero-card">
+          <div>
+            <p className="eyebrow">Operations Console</p>
+            <h1>Cloud WMS for fast handheld work and clean supervisor visibility.</h1>
+            <p className="hero-copy">
+              Persistent SQLite storage is now live, FIFO remains enforced, and the workflow
+              panels below are tuned for receiving, floor scanning, and quarantine handling.
+            </p>
+          </div>
+          <div className="hero-grid">
+            <div className="hero-chip">
+              <span>Mode</span>
+              <strong>{loading ? "Starting" : "Realtime"}</strong>
+            </div>
+            <div className="hero-chip">
+              <span>Queue</span>
+              <strong>{queue.length} offline scans</strong>
+            </div>
+            <div className="hero-chip">
+              <span>API</span>
+              <strong>SQLite backed</strong>
+            </div>
+          </div>
         </div>
-        <div className="status-panel">
+        <aside className="signal-card">
           <span className="status-pill">{loading ? "Loading API..." : feedback}</span>
-          <p>Zebra DataWedge mode can write scan results into the active scan field via intent handlers in a device wrapper.</p>
-          <p>Legacy scanner mode is supported by keeping keyboard focus pinned to the scan input after each transaction.</p>
-        </div>
+          <p>DataWedge-ready scan field focus stays pinned after every action.</p>
+          <p>Legacy keyboard-emulation scanners can keep moving without touching the screen.</p>
+        </aside>
       </section>
 
       <section className="stats-grid">
@@ -104,7 +167,7 @@ export default function App() {
         <MetricCard label="Available Units" value={dashboard.availableUnits} accent="blue" />
       </section>
 
-      <section className="content-grid">
+      <section className="workflow-grid">
         <article className="panel">
           <div className="panel-heading">
             <h2>Rapid Scan Capture</h2>
@@ -135,6 +198,28 @@ export default function App() {
               </li>
             ))}
           </ul>
+        </article>
+
+        <article className="panel">
+          <div className="panel-heading">
+            <h2>Blind Receiving</h2>
+            <span>Creates persistent lots and LPNs</span>
+          </div>
+          <form onSubmit={handleReceiveSubmit} className="pick-form">
+            <label htmlFor="receiveSku">SKU Code</label>
+            <input id="receiveSku" value={receiveSku} onChange={(event) => setReceiveSku(event.target.value)} />
+            <label htmlFor="receiveBin">Target Bin</label>
+            <input id="receiveBin" value={receiveBin} onChange={(event) => setReceiveBin(event.target.value)} />
+            <label htmlFor="receiveQty">Quantity</label>
+            <input
+              id="receiveQty"
+              type="number"
+              min={1}
+              value={receiveQty}
+              onChange={(event) => setReceiveQty(Number(event.target.value))}
+            />
+            <button type="submit">Post Receipt</button>
+          </form>
         </article>
 
         <article className="panel">
@@ -172,33 +257,68 @@ export default function App() {
             </div>
           )}
         </article>
+
+        <article className="panel">
+          <div className="panel-heading">
+            <h2>QA Hold / Quarantine</h2>
+            <span>Moves damaged inventory out of pick flow</span>
+          </div>
+          <form onSubmit={handleQuarantineSubmit} className="pick-form">
+            <label htmlFor="quarantineLpn">License Plate Number</label>
+            <input
+              id="quarantineLpn"
+              value={quarantineLpn}
+              onChange={(event) => setQuarantineLpn(event.target.value)}
+            />
+            <button type="submit">Send To Quarantine</button>
+          </form>
+        </article>
       </section>
 
-      <section className="panel">
-        <div className="panel-heading">
-          <h2>Oldest Active Inventory</h2>
-          <span>Starter desktop view for supervisors</span>
-        </div>
-        <div className="inventory-table">
-          <div className="table-header">
-            <span>SKU</span>
-            <span>Bin</span>
-            <span>LPN</span>
-            <span>Status</span>
-            <span>Qty</span>
-            <span>Arrival</span>
+      <section className="ops-grid">
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Inventory Ledger</h2>
+            <span>Persistent stock view from SQLite</span>
           </div>
-          {inventory.map((item) => (
-            <div className="table-row" key={item.licensePlateNumber}>
-              <span>{item.skuCode}</span>
-              <span>{item.binCode}</span>
-              <span>{item.licensePlateNumber}</span>
-              <span>{item.status}</span>
-              <span>{item.quantityOnHand}</span>
-              <span>{new Date(item.arrivalDate).toLocaleDateString()}</span>
+          <div className="inventory-table">
+            <div className="table-header">
+              <span>SKU</span>
+              <span>Bin</span>
+              <span>LPN</span>
+              <span>Status</span>
+              <span>Qty</span>
+              <span>Arrival</span>
             </div>
-          ))}
-        </div>
+            {inventory.map((item) => (
+              <div className="table-row" key={item.licensePlateNumber}>
+                <span>{item.skuCode}</span>
+                <span>{item.binCode}</span>
+                <span>{item.licensePlateNumber}</span>
+                <span className={`status-tag ${item.status.toLowerCase()}`}>{item.status}</span>
+                <span>{item.quantityOnHand}</span>
+                <span>{new Date(item.arrivalDate).toLocaleDateString()}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <aside className="panel activity-panel">
+          <div className="panel-heading">
+            <h2>Recent Activity</h2>
+            <span>{auditTrail.length} tracked events</span>
+          </div>
+          <div className="activity-list">
+            {auditTrail.slice(0, 8).map((entry) => (
+              <article key={entry.id} className="activity-item">
+                <strong>{entry.action}</strong>
+                <span>{entry.userId}</span>
+                <p>{entry.details}</p>
+                <time>{new Date(entry.occurredAt).toLocaleString()}</time>
+              </article>
+            ))}
+          </div>
+        </aside>
       </section>
     </main>
   );

@@ -237,13 +237,15 @@ public sealed class InMemoryWarehouseService : IWarehouseService
 
     private void AddAudit(string userId, string action, string entityType, string entityId, string details)
     {
-        _auditTrail.Add(new AuditEntry(
-            Guid.NewGuid(),
-            DateTimeOffset.UtcNow,
-            userId,
-            action,
-            entityType,
-            entityId,
-            details));
+        _auditTrail.Add(new AuditEntry
+        {
+            Id = Guid.NewGuid(),
+            OccurredAt = DateTimeOffset.UtcNow,
+            UserId = userId,
+            Action = action,
+            EntityType = entityType,
+            EntityId = entityId,
+            Details = details
+        });
     }
 }
